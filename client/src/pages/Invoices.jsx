@@ -51,14 +51,13 @@ export default function Invoices() {
     setShowModal(true);
   };
 
-  // Exclude LF (Ladina Freight) invoices - those belong to /lfinvoices
   const invoices = (data?.invoices || []).filter(inv =>
     !inv.invoiceNo?.toUpperCase().startsWith('LF-')
   );
   const sorted = [...invoices].sort((a, b) => {
     if (a.status === 'draft' && b.status !== 'draft') return -1;
     if (a.status !== 'draft' && b.status === 'draft') return 1;
-    return 0;
+    return new Date(b.updatedAt) - new Date(a.updatedAt);
   });
 
   return (
@@ -150,6 +149,7 @@ export default function Invoices() {
                   <th style={{ padding: '1.25rem' }}>#</th>
                   <th style={{ padding: '1.25rem' }}>Billed to</th>
                   <th style={{ padding: '1.25rem' }}>Total</th>
+                  <th style={{ padding: '1.25rem' }}>Saved</th>
                   <th style={{ padding: '1.25rem', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
@@ -164,6 +164,9 @@ export default function Invoices() {
                     </td>
                     <td style={{ padding: '1rem' }}>{inv.billedTo}</td>
                     <td style={{ padding: '1rem', fontWeight: '600' }}>{money(inv.total, inv.currency)}</td>
+                    <td style={{ padding: '1rem', fontSize: '0.78rem', color: '#888' }}>
+                      {inv.updatedAt ? new Date(inv.updatedAt).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}
+                    </td>
                     <td style={{ padding: '1rem', textAlign: 'right' }}>
                       <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
                         <button className="btn btn-sm btn-ghost" onClick={() => openEdit(inv.id)} style={{ fontSize: '0.8rem' }}>

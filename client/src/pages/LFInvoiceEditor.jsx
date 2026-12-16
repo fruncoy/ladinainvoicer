@@ -61,7 +61,7 @@ export default function LFInvoiceEditor({ invoiceId, onClose, onSaved, onPreview
         setDraftStatus(inv.status || 'draft');
         if (inv.status === 'draft') setDraftSavedAt(new Date(inv.updatedAt));
       } else {
-        const lastNo = d.invoices?.filter(i => i.status !== 'draft')?.[0]?.invoiceNo;
+        const lastNo = d.invoices?.filter(i => i.status !== 'draft' && i.invoiceNo?.toUpperCase().startsWith('LF-'))?.[0]?.invoiceNo;
         if (lastNo) {
           const match = lastNo.match(/(\d+)(?!.*\d)/);
           if (match) {
@@ -304,7 +304,7 @@ export default function LFInvoiceEditor({ invoiceId, onClose, onSaved, onPreview
                     ) : (
                       bankAccounts.map(account => (
                         <option key={account.id} value={account.id}>
-                          {account.bankName} ({account.currency}) {account.isDefault ? ' - Default' : ''}
+                          {account.bankName} · {account.currency} · ...{account.accountNumber.slice(-4)}{account.isDefault ? ' (Default)' : ''}
                         </option>
                       ))
                     )}
