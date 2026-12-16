@@ -256,43 +256,43 @@ export function previewInvoice(invoice, bankDetails) {
   return generateInvoiceHTML(invoice, bankDetails);
 }
 
-export async function downloadInvoice(invoice, bankDetails) {
-  let html = generateInvoiceHTML(invoice, bankDetails);
-  const safeClient = (invoice.billedTo || 'Client').replace(/[/\\?%*:|"<>]/g, '-');
-  const filename = `Invoice-${safeClient}-${invoice.date}.pdf`;
-
-  // Inline the logo as base64 so puppeteer can render it without network access
+async function getPdfBlob(html, logoSrc, filename) {
+  // Inline logo for puppeteer
   try {
-    const logoRes = await fetch('/logo.png');
+    const logoRes = await fetch(logoSrc);
     if (logoRes.ok) {
-      const blob = await logoRes.blob();
+      const lb = await logoRes.blob();
       const base64 = await new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(blob);
+        reader.readAsDataURL(lb);
       });
-      html = html.replace('src="/logo.png"', `src="${base64}"`);
+      html = html.replace(`src="${logoSrc}"`, `src="${base64}"`);
     }
   } catch { /* logo optional */ }
 
+  const data = await request('/api/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ html, filename }),
+    responseType: 'blob'
+  });
+
+  if (typeof data === 'string') {
+    const binary = atob(data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+  return data;
+}
+
+export async function downloadInvoice(invoice, bankDetails) {
+  const html = generateInvoiceHTML(invoice, bankDetails);
+  const safeClient = (invoice.billedTo || 'Client').replace(/[/\\?%*:|"<>]/g, '-');
+  const filename = `Invoice-${safeClient}-${invoice.date}.pdf`;
   try {
-    const data = await request('/api/pdf', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ html, filename }),
-      responseType: 'blob'
-    });
-
-    let blob;
-    if (typeof data === 'string') {
-      const binary = atob(data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      blob = new Blob([bytes], { type: 'application/pdf' });
-    } else {
-      blob = data;
-    }
-
+    const blob = await getPdfBlob(html, '/logo.png', filename);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -301,6 +301,30 @@ export async function downloadInvoice(invoice, bankDetails) {
     URL.revokeObjectURL(url);
   } catch (e) {
     alert(`PDF download failed: ${e.message}`);
+  }
+}
+
+export async function shareInvoice(invoice, bankDetails) {
+  const html = generateInvoiceHTML(invoice, bankDetails);
+  const safeClient = (invoice.billedTo || 'Client').replace(/[/\\?%*:|"<>]/g, '-');
+  const filename = `Invoice-${safeClient}-${invoice.date}.pdf`;
+  try {
+    const blob = await getPdfBlob(html, '/logo.png', filename);
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+    } else {
+      // Fallback: download if Web Share API not supported
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      alert('Direct sharing not supported on this device — file downloaded instead.');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') alert(`Share failed: ${e.message}`);
   }
 }
 
@@ -568,41 +592,11 @@ export function previewLFInvoice(invoice, bankDetails) {
 }
 
 export async function downloadLFInvoice(invoice, bankDetails) {
-  let html = generateLFInvoiceHTML(invoice, bankDetails);
+  const html = generateLFInvoiceHTML(invoice, bankDetails);
   const safeClient = (invoice.billedTo || 'Client').replace(/[/\\?%*:|"<>]/g, '-');
   const filename = `LF-Invoice-${safeClient}-${invoice.date}.pdf`;
-
   try {
-    const logoRes = await fetch('/llogo.jpeg');
-    if (logoRes.ok) {
-      const blob = await logoRes.blob();
-      const base64 = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(blob);
-      });
-      html = html.replace('src="/llogo.jpeg"', `src="${base64}"`);
-    }
-  } catch { /* logo optional */ }
-
-  try {
-    const data = await request('/api/pdf', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ html, filename }),
-      responseType: 'blob'
-    });
-
-    let blob;
-    if (typeof data === 'string') {
-      const binary = atob(data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      blob = new Blob([bytes], { type: 'application/pdf' });
-    } else {
-      blob = data;
-    }
-
+    const blob = await getPdfBlob(html, '/llogo.jpeg', filename);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -611,5 +605,28 @@ export async function downloadLFInvoice(invoice, bankDetails) {
     URL.revokeObjectURL(url);
   } catch (e) {
     alert(`PDF download failed: ${e.message}`);
+  }
+}
+
+export async function shareLFInvoice(invoice, bankDetails) {
+  const html = generateLFInvoiceHTML(invoice, bankDetails);
+  const safeClient = (invoice.billedTo || 'Client').replace(/[/\\?%*:|"<>]/g, '-');
+  const filename = `LF-Invoice-${safeClient}-${invoice.date}.pdf`;
+  try {
+    const blob = await getPdfBlob(html, '/llogo.jpeg', filename);
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      alert('Direct sharing not supported on this device — file downloaded instead.');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') alert(`Share failed: ${e.message}`);
   }
 }

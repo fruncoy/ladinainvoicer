@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { previewInvoice, downloadInvoice } from '../utils/export';
+import { previewInvoice, downloadInvoice, shareInvoice } from '../utils/export';
 import InvoiceEditor from './InvoiceEditor';
 
 function money(n, currency = 'USD') {
@@ -15,6 +15,7 @@ export default function Invoices() {
   const [showModal, setShowModal] = useState(false);
   const [previewHtml, setPreviewHtml] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [sharingId, setSharingId] = useState(null);
 
   const refresh = useCallback(() => {
     return api.getData().then(setData).catch((e) => setErr(e.message));
@@ -43,6 +44,15 @@ export default function Invoices() {
       await downloadInvoice(inv, inv.bankAccount);
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handleShare = async (inv) => {
+    setSharingId(inv.id);
+    try {
+      await shareInvoice(inv, inv.bankAccount);
+    } finally {
+      setSharingId(null);
     }
   };
 
@@ -196,6 +206,20 @@ export default function Invoices() {
                               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                               PDF
                             </>
+                          )}
+                        </button>
+
+                        <button
+                          disabled={sharingId === inv.id}
+                          onClick={() => handleShare(inv)}
+                          title="Share PDF"
+                          className={`btn btn-ghost btn-sm ${sharingId === inv.id ? 'loading' : ''}`}
+                          style={{ gap: '6px', color: '#25D366', borderColor: '#25D366' }}
+                        >
+                          {sharingId === inv.id ? (
+                            <><span className="spinner"></span> Sharing...</>
+                          ) : (
+                            <><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Share</>
                           )}
                         </button>
 
