@@ -18,6 +18,7 @@ model Invoice {
   currency        String        @default("USD")
   total           Float
   status          String        @default("draft")
+  brand           String        @default("travel")  // "travel" | "freight"
   lineItems       Json          // Storing line items as JSON
   bankAccountId   String?
   bankAccount     BankAccount?  @relation(fields: [bankAccountId], references: [id])
